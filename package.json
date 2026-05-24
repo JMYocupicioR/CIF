@@ -1,0 +1,10 @@
+{
+  "name": "selecciona-cif",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Creador de diagnósticos y pronóstico CIF — app estática",
+  "scripts": {
+    "build": "node scripts/sync-catalog.js",
+    "dev": "npx serve ."
+  }
+}

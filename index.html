@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Creador de Diagnósticos CIF Express</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+    <header class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-950 text-white shadow-md py-4 px-6">
+        <div class="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <svg class="w-8 h-8 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
+                </svg>
+                <div>
+                    <h1 class="text-xl font-bold tracking-tight">Creador de Diagnósticos y Pronóstico CIF</h1>
+                    <p class="text-xs text-slate-300">Clasificación Internacional del Funcionamiento, de la Discapacidad y de la Salud</p>
+                </div>
+            </div>
+            <div class="flex flex-col sm:flex-row items-center gap-2">
+                <a href="https://gobi.salud.gob.mx/gobi/catalogos/catalogosmaestros/CIF.xlsx"
+                   target="_blank"
+                   rel="noopener noreferrer"
+                   title="Catálogo maestro CIF — Secretaría de Salud (Gob.Mx)"
+                   class="inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold px-3 py-1.5 rounded-lg border border-teal-500 transition shadow-sm active:scale-95">
+                    <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path>
+                    </svg>
+                    Excel oficial CIF (Gob.Mx)
+                </a>
+                <div class="flex items-center gap-2 bg-slate-800/80 px-4 py-1.5 rounded-lg border border-slate-700">
+                    <span class="w-2.5 h-2.5 bg-emerald-500 rounded-full animate-pulse"></span>
+                    <span class="text-xs font-medium text-slate-200">Local-First (100% Privado)</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <div id="toast" class="fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3">
+        <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path>
+        </svg>
+        <span id="toast-text" class="text-sm font-medium">Copiado al portapapeles</span>
+    </div>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <div class="lg:col-span-7 flex flex-col gap-6">
+
+            <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 mb-4 flex items-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"></path></svg>
+                    Ficha Clínica Inicial
+                </h2>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Paciente</label>
+                        <input type="text" id="patient-name" placeholder="Ej. Juan Pérez" value="Paciente de Ejemplo" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Edad (Años)</label>
+                        <input type="number" id="patient-age" placeholder="Ej. 45" value="45" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-500 uppercase mb-1">Diagnóstico Médico (CIE-10)</label>
+                        <input type="text" id="patient-cie" placeholder="Ej. ACV, Parálisis Cerebral" value="Secuelas de Accidente Cerebrovascular" class="w-full bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col flex-grow min-h-[480px]">
+                <div class="p-5 border-b border-slate-200 bg-slate-50/50 rounded-t-2xl">
+                    <div class="relative mb-4">
+                        <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                            <svg class="w-5 h-5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                        </span>
+                        <input type="text" id="search-input" placeholder="Buscar por palabra clave... (ej: dolor, marcha, fuerza)" class="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 shadow-inner" disabled>
+                    </div>
+                    <div class="grid grid-cols-4 gap-2">
+                        <button onclick="filterComponent('b')" id="tab-b" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm">
+                            <span class="text-base font-bold">b</span>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Funciones</span>
+                        </button>
+                        <button onclick="filterComponent('s')" id="tab-s" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                            <span class="text-base font-bold text-amber-600">s</span>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Estructuras</span>
+                        </button>
+                        <button onclick="filterComponent('d')" id="tab-d" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                            <span class="text-base font-bold text-emerald-600">d</span>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Actividades</span>
+                        </button>
+                        <button onclick="filterComponent('e')" id="tab-e" class="flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-white border-slate-200 text-slate-600 hover:bg-slate-50">
+                            <span class="text-base font-bold text-purple-600">e</span>
+                            <span class="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Ambientales</span>
+                        </button>
+                    </div>
+                </div>
+                <div id="cif-list" class="flex-grow overflow-y-auto max-h-[400px] p-5">
+                    <div class="py-12 flex flex-col items-center justify-center text-slate-400">
+                        <svg class="w-8 h-8 animate-spin mb-3 text-indigo-400" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <p class="text-xs font-medium">Cargando catálogo CIF...</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="lg:col-span-5 flex flex-col gap-6">
+
+            <section class="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-full max-h-[600px]">
+                <div class="p-4 border-b border-slate-200 bg-slate-50/50 rounded-t-2xl flex justify-between items-center">
+                    <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                        Diagnósticos Activos
+                    </h2>
+                    <span id="selected-count" class="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-0.5 rounded-full">0</span>
+                </div>
+                <div id="selected-diagnoses" class="flex-grow overflow-y-auto p-4 flex flex-col gap-4">
+                    <div id="empty-state" class="flex flex-col items-center justify-center text-center py-12 text-slate-400">
+                        <svg class="w-12 h-12 mb-3 text-slate-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                        <p class="text-sm font-medium">No hay diagnósticos seleccionados</p>
+                        <p class="text-xs text-slate-400 mt-1">Busca y añade categorías desde el explorador</p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col gap-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-teal-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 20H5a2 2 0 01-2-2V6a2 2 0 012-2h10a2 2 0 012 2v1m2 13a2 2 0 01-2-2V7m2 13a2 2 0 002-2V9a2 2 0 00-2-2h-2m-4-3H9M7 16h6M7 8h6v4H7V8z"></path></svg>
+                    Síntesis Clínica (Diagnóstico)
+                </h2>
+                <div class="relative">
+                    <textarea id="narrative-summary" readonly class="w-full bg-slate-50 border border-slate-200 rounded-xl p-4 text-xs font-normal leading-relaxed text-slate-600 h-28 resize-none focus:outline-none"></textarea>
+                </div>
+                <button onclick="copySynthesis()" class="bg-slate-900 hover:bg-slate-800 text-white font-medium text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-sm active:scale-95">
+                    <svg class="w-4 h-4 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                    Copiar Síntesis
+                </button>
+            </section>
+
+            <section class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm flex flex-col gap-4">
+                <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
+                    <svg class="w-4 h-4 text-emerald-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
+                    Pronóstico / Metas Terapéuticas
+                </h2>
+                <div class="relative">
+                    <textarea id="prognosis-summary" readonly class="w-full bg-emerald-50/50 border border-emerald-200 rounded-xl p-4 text-xs font-normal leading-relaxed text-slate-600 h-28 resize-none focus:outline-none"></textarea>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="copyPrognosis()" class="bg-emerald-700 hover:bg-emerald-600 text-white font-medium text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-sm active:scale-95">
+                        <svg class="w-4 h-4 text-emerald-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+                        Copiar Pronóstico
+                    </button>
+                    <button onclick="copyCodesOnly()" class="bg-teal-600 hover:bg-teal-500 text-white font-medium text-xs py-2.5 px-4 rounded-xl flex items-center justify-center gap-2 transition shadow-sm active:scale-95">
+                        <svg class="w-4 h-4 text-teal-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"></path></svg>
+                        Copiar Códigos
+                    </button>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="bg-slate-100 py-4 px-6 border-t border-slate-200 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <p>© 2026 CIF Diagnóstico Rápido. Herramienta clínica de libre acceso basada en el estándar OMS 2001.</p>
+            <p>Estructurado con rigurosidad biopsicosocial.</p>
+        </div>
+    </footer>
+
+    <!-- Catálogo CIF: carga por script (funciona con file:// y servidor HTTP) -->
+    <script src="data/cif_catalog.js"></script>
+
+    <script>
+        // ============================================================
+        // ESTADO GLOBAL
+        // ============================================================
+        let cifDatabase = [];
+        let headerOnlyChapters = [];
+        let activeComponent = 'b';
+        let searchQuery = '';
+        let selectedDiagnoses = [];
+        let cardActiveTabs = {}; // pestaña activa por código: 'diagnosis' | 'prognosis'
+
+        const CATEGORY_ORDER = { b: 0, s: 1, d: 2, e: 3 };
+
+        const SEVERITY_OPTIONS = [
+            { v: '0', l: '0 (Ninguna)' },
+            { v: '1', l: '1 (Ligera)' },
+            { v: '2', l: '2 (Moderada)' },
+            { v: '3', l: '3 (Grave)' },
+            { v: '4', l: '4 (Completa)' },
+            { v: '8', l: '8 (Sin esp.)' },
+            { v: '9', l: '9 (No apl.)' }
+        ];
+
+        const NATURE_OPTIONS = [
+            { v: '0', l: '0 (Normal/Cambio)' },
+            { v: '1', l: '1 (Ausencia total)' },
+            { v: '2', l: '2 (Ausencia parcial)' },
+            { v: '3', l: '3 (Parte adicional)' },
+            { v: '4', l: '4 (Dim. aberrante)' },
+            { v: '5', l: '5 (Discontinuidad)' },
+            { v: '6', l: '6 (Pos. desviada)' },
+            { v: '7', l: '7 (Cualitativos)' },
+            { v: '8', l: '8 (Sin esp.)' },
+            { v: '9', l: '9 (No apl.)' }
+        ];
+
+        const LOCATION_OPTIONS = [
+            { v: '0', l: '0 (No esp.)' },
+            { v: '1', l: '1 (Izquierda)' },
+            { v: '2', l: '2 (Derecha)' },
+            { v: '3', l: '3 (Bilateral)' },
+            { v: '4', l: '4 (Frontal)' },
+            { v: '5', l: '5 (Proximal)' },
+            { v: '6', l: '6 (Distal)' },
+            { v: '8', l: '8 (Sin esp.)' },
+            { v: '9', l: '9 (No apl.)' }
+        ];
+
+        // ============================================================
+        // CARGA Y APLANADO DEL CATÁLOGO JSON
+        // ============================================================
+        function flattenCatalog(data) {
+            const items = [];
+            const headers = [];
+            data.forEach(comp => {
+                (comp.chapters || []).forEach(ch => {
+                    if (ch.categories && ch.categories.length > 0) {
+                        ch.categories.forEach(cat => {
+                            items.push({
+                                code: cat.code,
+                                name: cat.name,
+                                category: comp.code,
+                                chapterCode: ch.code,
+                                chapterName: ch.name,
+                                componentLabel: comp.component,
+                                desc: `Categoría CIF de ${comp.component}: ${ch.name}.`
+                            });
+                        });
+                    } else {
+                        headers.push({
+                            chapterCode: ch.code,
+                            chapterName: ch.name,
+                            category: comp.code,
+                            componentLabel: comp.component
+                        });
+                    }
+                });
+            });
+            return { items, headers };
+        }
+
+        // Inicializa el catálogo ya parseado (desde script o fetch)
+        function initCatalog(data) {
+            const flat = flattenCatalog(data);
+            cifDatabase = flat.items;
+            headerOnlyChapters = flat.headers;
+            document.getElementById('search-input').disabled = false;
+            renderExplorer();
+            updateEmptyState();
+            generateNarrative();
+            generatePrognosisNarrative();
+        }
+
+        function showCatalogError() {
+            document.getElementById('cif-list').innerHTML = `
+                <div class="py-8 px-4 text-center">
+                    <svg class="w-10 h-10 mx-auto mb-3 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path>
+                    </svg>
+                    <p class="text-sm font-semibold text-slate-700 mb-2">No se pudo cargar el catálogo CIF</p>
+                    <p class="text-xs text-slate-500 leading-relaxed max-w-sm mx-auto">
+                        Verifique que exista <code class="bg-slate-100 px-1 rounded">data/cif_catalog.js</code>
+                        junto a este archivo, o abra la app con un servidor local:
+                        <code class="bg-slate-100 px-2 py-1 rounded text-[11px] mt-2 inline-block">npx serve .</code>
+                    </p>
+                </div>`;
+        }
+
+        async function loadCatalog() {
+            const isOnline = location.protocol === 'http:' || location.protocol === 'https:';
+
+            // En Vercel/servidor: preferir JSON (fuente de verdad, siempre actualizado tras deploy)
+            if (isOnline) {
+                const paths = ['/data/cif_catalog.json', 'data/cif_catalog.json'];
+                for (const path of paths) {
+                    try {
+                        const response = await fetch(path);
+                        if (!response.ok) continue;
+                        initCatalog(await response.json());
+                        return;
+                    } catch (_) { /* probar siguiente ruta */ }
+                }
+            }
+
+            // Fallback: script embebido (apertura local file:// o respaldo)
+            if (window.CIF_CATALOG && Array.isArray(window.CIF_CATALOG)) {
+                initCatalog(window.CIF_CATALOG);
+                return;
+            }
+
+            showCatalogError();
+        }
+
+        // ============================================================
+        // ICONOS POR CAPÍTULO CIF
+        // ============================================================
+        function getChapterIconSvg(chapterCode) {
+            const icons = {
+                b1: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>',
+                b2: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>',
+                b7: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>',
+                s1: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/>',
+                s7: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>',
+                d1: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/>',
+                d4: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/>',
+                d5: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/>',
+                e1: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>',
+                e3: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/>',
+                e5: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/>'
+            };
+            const path = icons[chapterCode] || icons.b1;
+            return `<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">${path}</svg>`;
+        }
+
+        function getBadgeColor(category) {
+            const colors = {
+                b: 'bg-indigo-100 text-indigo-800',
+                s: 'bg-amber-100 text-amber-800',
+                d: 'bg-emerald-100 text-emerald-800',
+                e: 'bg-purple-100 text-purple-800'
+            };
+            return colors[category] || 'bg-slate-100 text-slate-800';
+        }
+
+        // ============================================================
+        // CALIFICADORES: DEFAULTS, FORMATO Y CONTROLES
+        // ============================================================
+        function improveSeverity(val) {
+            const n = parseInt(val, 10);
+            if (isNaN(n) || n >= 8) return val;
+            if (n <= 0) return '0';
+            return String(n - 1);
+        }
+
+        function worsenBarrier(val) {
+            const n = parseInt(val, 10);
+            if (isNaN(n) || n >= 8) return val;
+            if (n <= 0) return '0';
+            return String(n - 1);
+        }
+
+        function improveFacilitator(val) {
+            const n = parseInt(val, 10);
+            if (isNaN(n) || n >= 8) return val;
+            if (n >= 4) return '4';
+            return String(n + 1);
+        }
+
+        function getDefaultQualifiers(category) {
+            if (category === 'b') return { qualifier: '2' };
+            if (category === 's') return { ext: '2', nat: '0', loc: '0' };
+            if (category === 'd') return { perf: '2', cap: '2' };
+            if (category === 'e') return { isBarrier: true, qualifier: '2' };
+            return {};
+        }
+
+        function getDefaultPrognosisQualifiers(current, category) {
+            if (category === 'b') return { qualifier: improveSeverity(current.qualifier) };
+            if (category === 's') return {
+                ext: improveSeverity(current.ext),
+                nat: current.nat,
+                loc: current.loc
+            };
+            if (category === 'd') return {
+                perf: improveSeverity(current.perf),
+                cap: improveSeverity(current.cap)
+            };
+            if (category === 'e') {
+                return {
+                    isBarrier: current.isBarrier,
+                    qualifier: current.isBarrier
+                        ? worsenBarrier(current.qualifier)
+                        : improveFacilitator(current.qualifier)
+                };
+            }
+            return {};
+        }
+
+        function getQualifiers(item, mode) {
+            return mode === 'prognosis' ? (item.prognosis || {}) : item;
+        }
+
+        function getFormattedCode(item, mode = 'diagnosis') {
+            const q = getQualifiers(item, mode);
+            if (item.category === 'b') return `${item.code}.${q.qualifier}`;
+            if (item.category === 's') return `${item.code}.${q.ext}${q.nat}${q.loc}`;
+            if (item.category === 'd') return `${item.code}.${q.perf} ${q.cap}`;
+            if (item.category === 'e') {
+                const sep = q.isBarrier ? '.' : '+';
+                return `${item.code}${sep}${q.qualifier}`;
+            }
+            return item.code;
+        }
+
+        function buildSelectOptions(options, selectedValue) {
+            return options.map(o =>
+                `<option value="${o.v}"${o.v === selectedValue ? ' selected' : ''}>${o.l}</option>`
+            ).join('');
+        }
+
+        function buildQualifierControls(item, mode) {
+            const q = getQualifiers(item, mode);
+            const code = item.code;
+            const isPrognosis = mode === 'prognosis';
+            const fn = isPrognosis ? 'updatePrognosisQualifier' : 'updateQualifier';
+            const ring = { b: 'indigo', s: 'amber', d: 'emerald', e: 'purple' }[item.category];
+
+            if (item.category === 'b') {
+                return `<div class="flex items-center gap-2">
+                    <span class="text-[10px] font-bold text-slate-500 uppercase">Deficiencia:</span>
+                    <select onchange="${fn}('${code}', 'qualifier', this.value)" class="bg-white border border-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-${ring}-500">
+                        ${buildSelectOptions(SEVERITY_OPTIONS, q.qualifier)}
+                    </select>
+                </div>`;
+            }
+            if (item.category === 's') {
+                return `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">Extensión (C)</span>
+                        <select onchange="${fn}('${code}', 'ext', this.value)" class="bg-white border border-slate-200 text-[11px] rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            ${buildSelectOptions(SEVERITY_OPTIONS, q.ext)}
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">Naturaleza (N)</span>
+                        <select onchange="${fn}('${code}', 'nat', this.value)" class="bg-white border border-slate-200 text-[11px] rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            ${buildSelectOptions(NATURE_OPTIONS, q.nat)}
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">Localiz. (L)</span>
+                        <select onchange="${fn}('${code}', 'loc', this.value)" class="bg-white border border-slate-200 text-[11px] rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-amber-500">
+                            ${buildSelectOptions(LOCATION_OPTIONS, q.loc)}
+                        </select>
+                    </div>
+                </div>`;
+            }
+            if (item.category === 'd') {
+                return `<div class="grid grid-cols-2 gap-2">
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">Desempeño (DP)</span>
+                        <select onchange="${fn}('${code}', 'perf', this.value)" class="bg-white border border-slate-200 text-[11px] rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            ${buildSelectOptions(SEVERITY_OPTIONS, q.perf)}
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-0.5">
+                        <span class="text-[9px] font-bold text-slate-400 uppercase">Capacidad (CP)</span>
+                        <select onchange="${fn}('${code}', 'cap', this.value)" class="bg-white border border-slate-200 text-[11px] rounded px-1.5 py-0.5 focus:outline-none focus:ring-1 focus:ring-emerald-500">
+                            ${buildSelectOptions(SEVERITY_OPTIONS, q.cap)}
+                        </select>
+                    </div>
+                </div>`;
+            }
+            if (item.category === 'e') {
+                const toggleFn = isPrognosis ? 'toggleEnvironmentalPrognosis' : 'toggleEnvironmental';
+                const btnClass = q.isBarrier
+                    ? 'bg-rose-100 hover:bg-rose-200 text-rose-800'
+                    : 'bg-teal-100 hover:bg-teal-200 text-teal-800';
+                const btnLabel = q.isBarrier ? 'Barrera' : 'Facilitador';
+                const btnId = isPrognosis ? `toggle-env-prog-${code}` : `toggle-env-${code}`;
+                return `<div class="flex items-center justify-between gap-3">
+                    <button id="${btnId}" onclick="${toggleFn}('${code}')" class="px-2 py-1 rounded ${btnClass} text-[10px] font-bold uppercase tracking-wider transition">${btnLabel}</button>
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase">Magnitud:</span>
+                        <select onchange="${fn}('${code}', 'qualifier', this.value)" class="bg-white border border-slate-200 text-xs rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-purple-500">
+                            ${buildSelectOptions(SEVERITY_OPTIONS, q.qualifier)}
+                        </select>
+                    </div>
+                </div>`;
+            }
+            return '';
+        }
+
+        function sortDiagnoses(list) {
+            return [...list].sort((a, b) =>
+                (CATEGORY_ORDER[a.category] - CATEGORY_ORDER[b.category]) || a.code.localeCompare(b.code)
+            );
+        }
+
+        // ============================================================
+        // EXPLORADOR: FILTROS, BÚSQUEDA Y AGRUPACIÓN POR CAPÍTULO
+        // ============================================================
+        function filterComponent(comp) {
+            activeComponent = comp;
+            ['b', 's', 'd', 'e'].forEach(item => {
+                document.getElementById(`tab-${item}`).className =
+                    'flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
+            });
+            const styles = {
+                b: 'bg-indigo-50 border-indigo-200 text-indigo-700 shadow-sm',
+                s: 'bg-amber-50 border-amber-200 text-amber-700 shadow-sm',
+                d: 'bg-emerald-50 border-emerald-200 text-emerald-700 shadow-sm',
+                e: 'bg-purple-50 border-purple-200 text-purple-700 shadow-sm'
+            };
+            document.getElementById(`tab-${comp}`).className =
+                `flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 ${styles[comp]}`;
+            renderExplorer();
+        }
+
+        document.getElementById('search-input').oninput = function(e) {
+            searchQuery = e.target.value.toLowerCase().trim();
+            renderExplorer();
+        };
+
+        function matchesSearch(item) {
+            if (!searchQuery) return true;
+            return item.code.toLowerCase().includes(searchQuery) ||
+                item.name.toLowerCase().includes(searchQuery) ||
+                item.desc.toLowerCase().includes(searchQuery) ||
+                item.chapterName.toLowerCase().includes(searchQuery);
+        }
+
+        function renderExplorer() {
+            const listContainer = document.getElementById('cif-list');
+            listContainer.innerHTML = '';
+
+            if (cifDatabase.length === 0) {
+                listContainer.innerHTML = `<div class="py-8 text-center text-slate-400 text-xs font-medium">Catálogo vacío. Recargue la página.</div>`;
+                return;
+            }
+
+            const filtered = cifDatabase.filter(item =>
+                item.category === activeComponent && matchesSearch(item)
+            );
+
+            const emptyHeaders = headerOnlyChapters.filter(h =>
+                h.category === activeComponent &&
+                (!searchQuery || h.chapterName.toLowerCase().includes(searchQuery))
+            );
+
+            if (filtered.length === 0 && emptyHeaders.length === 0) {
+                listContainer.innerHTML = `<div class="py-8 text-center text-slate-400 text-xs font-medium">
+                    No se encontraron códigos que coincidan con la búsqueda.</div>`;
+                return;
+            }
+
+            const grouped = {};
+            filtered.forEach(item => {
+                if (!grouped[item.chapterCode]) {
+                    grouped[item.chapterCode] = { chapterName: item.chapterName, items: [] };
+                }
+                grouped[item.chapterCode].items.push(item);
+            });
+
+            Object.keys(grouped).sort().forEach(chapterCode => {
+                const group = grouped[chapterCode];
+                const header = document.createElement('div');
+                header.className = 'sticky top-0 bg-white/95 backdrop-blur-sm z-10 py-2 mb-1 flex items-center gap-2 border-b border-slate-100';
+                header.innerHTML = `
+                    <span class="text-slate-400">${getChapterIconSvg(chapterCode)}</span>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${chapterCode}</span>
+                        <h3 class="text-xs font-semibold text-slate-700">${group.chapterName}</h3>
+                    </div>`;
+                listContainer.appendChild(header);
+
+                group.items.forEach(item => {
+                    const isSelected = selectedDiagnoses.some(d => d.code === item.code);
+                    const row = document.createElement('div');
+                    row.className = 'py-3 flex items-start justify-between gap-4 transition hover:bg-slate-50/80 rounded px-2 -mx-2 border-b border-slate-50';
+                    row.innerHTML = `
+                        <div class="flex-grow min-w-0">
+                            <div class="flex items-center gap-2 mb-1 flex-wrap">
+                                <span class="text-xs font-bold px-2 py-0.5 rounded ${getBadgeColor(item.category)}">${item.code}</span>
+                                <h3 class="text-xs font-bold text-slate-800">${item.name}</h3>
+                            </div>
+                            <p class="text-[11px] text-slate-500 leading-normal">${item.desc}</p>
+                        </div>
+                        <div class="shrink-0">
+                            ${isSelected
+                                ? '<button class="bg-slate-100 text-slate-400 font-semibold text-xs py-1.5 px-3 rounded-lg border border-slate-200 cursor-not-allowed" disabled>Añadido</button>'
+                                : `<button onclick="addDiagnosis('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs py-1.5 px-3 rounded-lg transition active:scale-95 shadow-sm">Añadir</button>`
+                            }
+                        </div>`;
+                    listContainer.appendChild(row);
+                });
+            });
+
+            emptyHeaders.forEach(h => {
+                const note = document.createElement('div');
+                note.className = 'py-3 px-2 text-xs text-slate-400 italic border-b border-slate-50 flex items-center gap-2';
+                note.innerHTML = `${getChapterIconSvg(h.chapterCode)} <span>${h.chapterName} — sin categorías de detalle en el catálogo</span>`;
+                listContainer.appendChild(note);
+            });
+        }
+
+        // ============================================================
+        // GESTIÓN DE DIAGNÓSTICOS SELECCIONADOS
+        // ============================================================
+        function addDiagnosis(code) {
+            const original = cifDatabase.find(d => d.code === code);
+            if (!original) return;
+
+            const config = { ...original, ...getDefaultQualifiers(original.category) };
+            config.prognosis = getDefaultPrognosisQualifiers(config, original.category);
+            cardActiveTabs[code] = 'diagnosis';
+
+            selectedDiagnoses.push(config);
+            renderSelected();
+            renderExplorer();
+            updateEmptyState();
+            generateNarrative();
+            generatePrognosisNarrative();
+        }
+
+        function removeDiagnosis(code) {
+            selectedDiagnoses = selectedDiagnoses.filter(d => d.code !== code);
+            delete cardActiveTabs[code];
+            renderSelected();
+            renderExplorer();
+            updateEmptyState();
+            generateNarrative();
+            generatePrognosisNarrative();
+        }
+
+        function setCardTab(code, tab) {
+            cardActiveTabs[code] = tab;
+            renderSelected();
+        }
+
+        function updateEmptyState() {
+            const empty = document.getElementById('empty-state');
+            document.getElementById('selected-count').innerText = selectedDiagnoses.length;
+            empty.style.display = selectedDiagnoses.length === 0 ? 'flex' : 'none';
+        }
+
+        function updateQualifier(code, key, value) {
+            const item = selectedDiagnoses.find(d => d.code === code);
+            if (!item) return;
+            item[key] = value;
+            const el = document.getElementById(`final-code-${code}`);
+            if (el) el.innerText = getFormattedCode(item, 'diagnosis');
+            generateNarrative();
+        }
+
+        function updatePrognosisQualifier(code, key, value) {
+            const item = selectedDiagnoses.find(d => d.code === code);
+            if (!item) return;
+            if (!item.prognosis) item.prognosis = {};
+            item.prognosis[key] = value;
+            const el = document.getElementById(`prognosis-code-${code}`);
+            if (el) el.innerText = getFormattedCode(item, 'prognosis');
+            generatePrognosisNarrative();
+        }
+
+        function toggleEnvironmental(code) {
+            const item = selectedDiagnoses.find(d => d.code === code);
+            if (!item) return;
+            item.isBarrier = !item.isBarrier;
+            const el = document.getElementById(`final-code-${code}`);
+            if (el) el.innerText = getFormattedCode(item, 'diagnosis');
+            renderSelected();
+            generateNarrative();
+        }
+
+        function toggleEnvironmentalPrognosis(code) {
+            const item = selectedDiagnoses.find(d => d.code === code);
+            if (!item) return;
+            if (!item.prognosis) item.prognosis = {};
+            item.prognosis.isBarrier = !item.prognosis.isBarrier;
+            renderSelected();
+            generatePrognosisNarrative();
+        }
+
+        function renderSelected() {
+            const container = document.getElementById('selected-diagnoses');
+            const empty = document.getElementById('empty-state');
+            container.innerHTML = '';
+            container.appendChild(empty);
+
+            sortDiagnoses(selectedDiagnoses).forEach(item => {
+                const activeTab = cardActiveTabs[item.code] || 'diagnosis';
+                const borders = { b: 'border-l-indigo-500', s: 'border-l-amber-500', d: 'border-l-emerald-500', e: 'border-l-purple-500' };
+
+                const card = document.createElement('div');
+                card.className = `p-3.5 bg-slate-50 border border-slate-200 rounded-xl flex flex-col gap-3 relative hover:border-indigo-200 transition shadow-sm border-l-4 ${borders[item.category]}`;
+
+                const diagTabClass = activeTab === 'diagnosis'
+                    ? 'bg-white text-indigo-700 border-indigo-200 shadow-sm'
+                    : 'text-slate-500 hover:bg-white/60';
+                const progTabClass = activeTab === 'prognosis'
+                    ? 'bg-white text-emerald-700 border-emerald-200 shadow-sm'
+                    : 'text-slate-500 hover:bg-white/60';
+
+                card.innerHTML = `
+                    <div class="flex justify-between items-start pr-6">
+                        <div class="min-w-0 flex-grow">
+                            <h4 class="text-xs font-bold text-slate-700 truncate mb-1.5" title="${item.name}">${item.name}</h4>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <span id="final-code-${item.code}" class="text-[10px] font-bold text-slate-900 bg-white border border-slate-200 px-1.5 py-0.5 rounded" title="Diagnóstico actual">${getFormattedCode(item, 'diagnosis')}</span>
+                                <span class="text-slate-300 text-[10px]">→</span>
+                                <span id="prognosis-code-${item.code}" class="text-[10px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded" title="Meta pronóstica">${getFormattedCode(item, 'prognosis')}</span>
+                            </div>
+                        </div>
+                        <button onclick="removeDiagnosis('${item.code}')" class="text-slate-400 hover:text-rose-600 transition absolute top-3 right-3 p-1 rounded-full hover:bg-rose-50" title="Eliminar">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        </button>
+                    </div>
+                    <div class="flex gap-1 p-0.5 bg-slate-200/60 rounded-lg">
+                        <button onclick="setCardTab('${item.code}', 'diagnosis')" class="flex-1 text-[10px] font-bold uppercase py-1 rounded-md border border-transparent transition ${diagTabClass}">Diagnóstico</button>
+                        <button onclick="setCardTab('${item.code}', 'prognosis')" class="flex-1 text-[10px] font-bold uppercase py-1 rounded-md border border-transparent transition ${progTabClass}">Pronóstico</button>
+                    </div>
+                    <div class="border-t border-slate-200/60 pt-2.5">
+                        ${buildQualifierControls(item, activeTab)}
+                    </div>`;
+                container.appendChild(card);
+            });
+        }
+
+        // ============================================================
+        // SÍNTESIS TEXTUAL: DIAGNÓSTICO Y PRONÓSTICO
+        // ============================================================
+        function translateSeverity(val) {
+            const map = { '0': 'ausencia de', '1': 'ligera', '2': 'moderada', '3': 'grave', '4': 'completa' };
+            return map[val] || 'no especificada';
+        }
+
+        function translateNature(val) {
+            const map = {
+                '1': 'ausencia total', '2': 'ausencia parcial', '3': 'parte adicional',
+                '4': 'dimensiones aberrantes', '5': 'discontinuidad', '6': 'posición desviada', '7': 'cambios cualitativos'
+            };
+            return map[val] || 'deformidad anatómica';
+        }
+
+        function translateLocation(val) {
+            const map = { '1': 'izquierda', '2': 'derecha', '3': 'bilateral', '4': 'frontal', '5': 'proximal', '6': 'distal' };
+            return map[val] || '';
+        }
+
+        function getPatientContext() {
+            const name = document.getElementById('patient-name').value || 'El paciente';
+            const age = document.getElementById('patient-age').value || '';
+            const cie = document.getElementById('patient-cie').value || 'condición no especificada';
+            return { name, agePhrase: age ? ` de ${age} años` : '', cie };
+        }
+
+        function generateNarrative() {
+            const { name, agePhrase, cie } = getPatientContext();
+            const sorted = sortDiagnoses(selectedDiagnoses);
+            const bItems = sorted.filter(d => d.category === 'b');
+            const sItems = sorted.filter(d => d.category === 's');
+            const dItems = sorted.filter(d => d.category === 'd');
+            const eItems = sorted.filter(d => d.category === 'e');
+
+            let narrative = `Paciente ${name}${agePhrase}, con diagnóstico médico de ${cie}. `;
+
+            if (bItems.length > 0) {
+                const list = bItems.map(item =>
+                    `una deficiencia ${translateSeverity(item.qualifier)} en ${item.name.toLowerCase()} (${getFormattedCode(item, 'diagnosis')})`
+                ).join(', ');
+                narrative += `Presenta ${list}. `;
+            } else {
+                narrative += `No se especifican deficiencias funcionales fisiológicas. `;
+            }
+
+            if (sItems.length > 0) {
+                const list = sItems.map(item => {
+                    const nat = item.nat !== '0' ? ` con ${translateNature(item.nat)}` : '';
+                    const loc = item.loc !== '0' ? ` del lado ${translateLocation(item.loc)}` : '';
+                    return `deficiencia ${translateSeverity(item.ext)} en la ${item.name.toLowerCase()}${nat}${loc} (${getFormattedCode(item, 'diagnosis')})`;
+                }).join(', ');
+                narrative += `Esto se asocia a ${list}. `;
+            }
+
+            if (dItems.length > 0) {
+                const list = dItems.map(item =>
+                    `dificultad ${translateSeverity(item.perf)} en el desempeño y severidad ${translateSeverity(item.cap)} en la capacidad para ${item.name.toLowerCase()} (${getFormattedCode(item, 'diagnosis')})`
+                ).join(', ');
+                narrative += `Lo que condiciona ${list}. `;
+            }
+
+            if (eItems.length > 0) {
+                const list = eItems.map(item => {
+                    const type = item.isBarrier ? 'barrera' : 'facilitador';
+                    return `el factor ${item.name.toLowerCase()} actúa como ${type} de magnitud ${translateSeverity(item.qualifier)} (${getFormattedCode(item, 'diagnosis')})`;
+                }).join(', ');
+                narrative += `En su entorno contextual, ${list}.`;
+            }
+
+            document.getElementById('narrative-summary').value = narrative.trim();
+        }
+
+        function generatePrognosisNarrative() {
+            const { name, agePhrase, cie } = getPatientContext();
+            const sorted = sortDiagnoses(selectedDiagnoses);
+
+            if (sorted.length === 0) {
+                document.getElementById('prognosis-summary').value = '';
+                return;
+            }
+
+            let narrative = `Para ${name}${agePhrase}, con diagnóstico médico de ${cie}, con intervención de rehabilitación se proyecta: `;
+            const changes = [];
+
+            sorted.forEach(item => {
+                const current = getFormattedCode(item, 'diagnosis');
+                const target = getFormattedCode(item, 'prognosis');
+                if (current === target) return;
+
+                if (item.category === 'b') {
+                    changes.push(`reducir la deficiencia en ${item.name.toLowerCase()} (${current} → ${target})`);
+                } else if (item.category === 's') {
+                    changes.push(`mejorar la afectación estructural en ${item.name.toLowerCase()} (${current} → ${target})`);
+                } else if (item.category === 'd') {
+                    changes.push(`optimizar desempeño y capacidad en ${item.name.toLowerCase()} (${current} → ${target})`);
+                } else if (item.category === 'e') {
+                    const q = item.prognosis;
+                    const action = q.isBarrier ? 'atenuar la barrera' : 'potenciar el facilitador';
+                    changes.push(`${action} ${item.name.toLowerCase()} (${current} → ${target})`);
+                }
+            });
+
+            if (changes.length === 0) {
+                narrative += 'mantener el estado funcional actual sin cambios significativos en los códigos CIF seleccionados.';
+            } else {
+                narrative += changes.join('; ') + '.';
+            }
+
+            document.getElementById('prognosis-summary').value = narrative;
+        }
+
+        ['patient-name', 'patient-age', 'patient-cie'].forEach(id => {
+            document.getElementById(id).oninput = () => {
+                generateNarrative();
+                generatePrognosisNarrative();
+            };
+        });
+
+        // ============================================================
+        // EXPORTACIÓN Y TOASTS
+        // ============================================================
+        function triggerToast(text) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-text').innerText = text;
+            toast.className = 'fixed bottom-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 ease-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3';
+            setTimeout(() => {
+                toast.className = 'fixed bottom-5 right-5 z-50 transform translate-y-20 opacity-0 transition-all duration-300 ease-out bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl border border-slate-700 flex items-center gap-3';
+            }, 3000);
+        }
+
+        function copyToClipboard(text) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                triggerToast('¡Copiado con éxito!');
+            } catch (err) {
+                console.error('Error al copiar:', err);
+                triggerToast('No se pudo copiar al portapapeles');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        function copySynthesis() {
+            copyToClipboard(document.getElementById('narrative-summary').value);
+        }
+
+        function copyPrognosis() {
+            copyToClipboard(document.getElementById('prognosis-summary').value);
+        }
+
+        function copyCodesOnly() {
+            if (selectedDiagnoses.length === 0) {
+                triggerToast('No hay códigos para copiar');
+                return;
+            }
+            const sorted = sortDiagnoses(selectedDiagnoses);
+            const diagCodes = sorted.map(d => getFormattedCode(d, 'diagnosis')).join(', ');
+            const progCodes = sorted.map(d => getFormattedCode(d, 'prognosis')).join(', ');
+            copyToClipboard(`Diagnóstico: ${diagCodes}\nPronóstico: ${progCodes}`);
+        }
+
+        // Inicialización inmediata (el script cif_catalog.js ya cargó antes de este bloque)
+        loadCatalog();
+    </script>
+</body>
+</html>
