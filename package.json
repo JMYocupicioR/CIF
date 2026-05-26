@@ -5,6 +5,7 @@
   "description": "Creador de diagnósticos y pronóstico CIF — app estática",
   "scripts": {
     "build": "node scripts/sync-catalog.js",
+    "catalog:from-xlsx": "python scripts/build-catalog-from-xlsx.py && node scripts/sync-catalog.js",
     "dev": "npx serve ."
   }
 }

@@ -100,8 +100,22 @@
                             <span class="text-[10px] font-semibold uppercase tracking-wider hidden sm:inline">Ambientales</span>
                         </button>
                     </div>
+                    <!-- Navegación jerárquica: capítulo seleccionado -->
+                    <div id="explorer-nav" class="hidden mt-4 pt-3 border-t border-slate-200">
+                        <button type="button" onclick="backToChapters()" class="text-[11px] font-semibold text-indigo-600 hover:text-indigo-800 flex items-center gap-1 transition">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"></path></svg>
+                            Todos los capítulos
+                        </button>
+                        <div class="mt-1.5 flex items-center gap-2">
+                            <span id="nav-chapter-icon" class="text-slate-400"></span>
+                            <div>
+                                <span id="nav-chapter-code" class="text-[10px] font-bold uppercase tracking-wider text-slate-400"></span>
+                                <p id="nav-chapter-name" class="text-xs font-semibold text-slate-700 leading-tight"></p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div id="cif-list" class="flex-grow overflow-y-auto max-h-[400px] p-5">
+                <div id="cif-list" class="flex-grow overflow-y-auto max-h-[520px] p-5">
                     <div class="py-12 flex flex-col items-center justify-center text-slate-400">
                         <svg class="w-8 h-8 animate-spin mb-3 text-indigo-400" fill="none" viewBox="0 0 24 24">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -185,6 +199,8 @@
         let cifDatabase = [];
         let headerOnlyChapters = [];
         let activeComponent = 'b';
+        let activeChapter = null;   // capítulo 1er nivel (ej. b1, s7)
+        let expandedNodes = {};     // nodos expandidos en el árbol
         let searchQuery = '';
         let selectedDiagnoses = [];
         let cardActiveTabs = {}; // pestaña activa por código: 'diagnosis' | 'prognosis'
@@ -243,7 +259,11 @@
                                 chapterCode: ch.code,
                                 chapterName: ch.name,
                                 componentLabel: comp.component,
-                                desc: `Categoría CIF de ${comp.component}: ${ch.name}.`
+                                level: cat.level || 2,
+                                parent: cat.parent || null,
+                                desc: cat.level > 2
+                                    ? `Subcategoría CIF (nivel ${cat.level}) de ${comp.component}: ${ch.name}.`
+                                    : `Categoría CIF de ${comp.component}: ${ch.name}.`
                             });
                         });
                     } else {
@@ -498,10 +518,220 @@
         }
 
         // ============================================================
-        // EXPLORADOR: FILTROS, BÚSQUEDA Y AGRUPACIÓN POR CAPÍTULO
+        // EXPLORADOR: CAPÍTULOS (1er nivel) + ÁRBOL (2.º, 3.º, 4.º)
         // ============================================================
+        function getAddBtnClass(category) {
+            const map = {
+                b: 'bg-indigo-600 hover:bg-indigo-700',
+                s: 'bg-amber-600 hover:bg-amber-700',
+                d: 'bg-emerald-600 hover:bg-emerald-700',
+                e: 'bg-purple-600 hover:bg-purple-700'
+            };
+            return map[category] || 'bg-indigo-600 hover:bg-indigo-700';
+        }
+
+        function getChaptersForComponent(comp) {
+            const map = new Map();
+            cifDatabase.filter(i => i.category === comp).forEach(i => {
+                if (!map.has(i.chapterCode)) {
+                    map.set(i.chapterCode, { name: i.chapterName, total: 0, l2: 0, l3: 0, l4: 0 });
+                }
+                const ch = map.get(i.chapterCode);
+                ch.total++;
+                if (i.level === 2) ch.l2++;
+                else if (i.level === 3) ch.l3++;
+                else if (i.level === 4) ch.l4++;
+            });
+            return [...map.entries()].sort((a, b) => a[0].localeCompare(b[0]));
+        }
+
+        function selectChapter(chapterCode) {
+            activeChapter = chapterCode;
+            expandedNodes = {};
+            renderExplorer();
+        }
+
+        function backToChapters() {
+            activeChapter = null;
+            expandedNodes = {};
+            renderExplorer();
+        }
+
+        function toggleNodeExpand(code) {
+            expandedNodes[code] = !expandedNodes[code];
+            renderExplorer();
+        }
+
+        function updateExplorerNav(chapterCode, chapterName) {
+            const nav = document.getElementById('explorer-nav');
+            if (!activeChapter || searchQuery) {
+                nav.classList.add('hidden');
+                return;
+            }
+            nav.classList.remove('hidden');
+            document.getElementById('nav-chapter-icon').innerHTML = getChapterIconSvg(chapterCode);
+            document.getElementById('nav-chapter-code').innerText = chapterCode;
+            document.getElementById('nav-chapter-name').innerText = chapterName;
+        }
+
+        function renderAddButton(item) {
+            const isSelected = selectedDiagnoses.some(d => d.code === item.code);
+            if (isSelected) {
+                return '<button class="bg-slate-100 text-slate-400 font-semibold text-xs py-1.5 px-3 rounded-lg border border-slate-200 cursor-not-allowed" disabled>Añadido</button>';
+            }
+            return `<button onclick="addDiagnosis('${item.code}')" class="${getAddBtnClass(item.category)} text-white font-semibold text-xs py-1.5 px-3 rounded-lg transition active:scale-95 shadow-sm">Añadir</button>`;
+        }
+
+        function renderDiagnosisRow(item, depth, hasChildren, isExpanded) {
+            const indent = depth * 16;
+            const levelLabel = { 2: 'N2', 3: 'N3', 4: 'N4' }[item.level] || 'N2';
+            const levelColors = {
+                2: 'bg-indigo-100 text-indigo-700',
+                3: 'bg-slate-200 text-slate-700',
+                4: 'bg-slate-100 text-slate-600'
+            };
+            const chevron = hasChildren
+                ? `<button type="button" onclick="toggleNodeExpand('${item.code}')" class="shrink-0 w-6 h-6 flex items-center justify-center rounded hover:bg-slate-200 text-slate-500 transition" title="${isExpanded ? 'Contraer' : 'Expandir'} subdiagnósticos">
+                    <svg class="w-3.5 h-3.5 transition-transform ${isExpanded ? 'rotate-90' : ''}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                   </button>`
+                : '<span class="w-6 shrink-0"></span>';
+
+            const row = document.createElement('div');
+            row.className = 'py-2.5 flex items-start justify-between gap-3 transition hover:bg-slate-50/80 rounded-lg px-1 border-b border-slate-50';
+            row.style.paddingLeft = `${indent + 4}px`;
+            row.innerHTML = `
+                <div class="flex items-start gap-1 min-w-0 flex-grow">
+                    ${chevron}
+                    <div class="min-w-0 flex-grow">
+                        <div class="flex items-center gap-1.5 mb-0.5 flex-wrap">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded ${getBadgeColor(item.category)}">${item.code}</span>
+                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded ${levelColors[item.level] || levelColors[2]}">${levelLabel}</span>
+                            <h3 class="text-xs font-semibold text-slate-800 leading-snug">${item.name}</h3>
+                        </div>
+                    </div>
+                </div>
+                <div class="shrink-0 pt-0.5">${renderAddButton(item)}</div>`;
+            return row;
+        }
+
+        function renderChapterTree(container, chapterCode) {
+            const items = cifDatabase.filter(i =>
+                i.chapterCode === chapterCode && i.category === activeComponent
+            );
+            if (items.length === 0) return;
+
+            const chapterName = items[0].chapterName;
+            updateExplorerNav(chapterCode, chapterName);
+
+            const childrenMap = {};
+            items.forEach(item => {
+                if (item.parent) {
+                    if (!childrenMap[item.parent]) childrenMap[item.parent] = [];
+                    childrenMap[item.parent].push(item);
+                }
+            });
+            Object.values(childrenMap).forEach(arr => arr.sort((a, b) => a.code.localeCompare(b.code)));
+
+            const roots = items.filter(i => i.level === 2).sort((a, b) => a.code.localeCompare(b.code));
+
+            function appendNode(item, depth) {
+                const kids = childrenMap[item.code] || [];
+                const hasChildren = kids.length > 0;
+                const isExpanded = !!expandedNodes[item.code];
+                container.appendChild(renderDiagnosisRow(item, depth, hasChildren, isExpanded));
+                if (hasChildren && isExpanded) {
+                    kids.forEach(child => appendNode(child, depth + 1));
+                }
+            }
+
+            const hint = document.createElement('p');
+            hint.className = 'text-[10px] text-slate-400 mb-3 italic';
+            hint.textContent = 'Expanda cada código para ver subdiagnósticos de 3.º y 4.º nivel.';
+            container.appendChild(hint);
+
+            roots.forEach(root => appendNode(root, 0));
+        }
+
+        function renderChapterList(container) {
+            document.getElementById('explorer-nav').classList.add('hidden');
+            const chapters = getChaptersForComponent(activeComponent);
+
+            const intro = document.createElement('div');
+            intro.className = 'mb-4';
+            intro.innerHTML = `
+                <p class="text-xs font-semibold text-slate-600 mb-1">Seleccione un capítulo (1.er nivel)</p>
+                <p class="text-[10px] text-slate-400">Dentro verá categorías N2, N3 y N4 en árbol expandible.</p>`;
+            container.appendChild(intro);
+
+            const grid = document.createElement('div');
+            grid.className = 'grid grid-cols-1 sm:grid-cols-2 gap-2';
+
+            chapters.forEach(([code, info]) => {
+                const card = document.createElement('button');
+                card.type = 'button';
+                card.onclick = () => selectChapter(code);
+                card.className = 'text-left p-3 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/40 transition shadow-sm flex items-start gap-3';
+                card.innerHTML = `
+                    <span class="text-slate-400 mt-0.5">${getChapterIconSvg(code)}</span>
+                    <div class="min-w-0">
+                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${code}</span>
+                        <p class="text-xs font-semibold text-slate-800 leading-snug mb-1">${info.name}</p>
+                        <div class="flex flex-wrap gap-1">
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">${info.l2} N2</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">${info.l3} N3</span>
+                            <span class="text-[9px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">${info.l4} N4</span>
+                        </div>
+                    </div>`;
+                grid.appendChild(card);
+            });
+
+            container.appendChild(grid);
+        }
+
+        function renderSearchResults(container, filtered) {
+            document.getElementById('explorer-nav').classList.add('hidden');
+
+            const intro = document.createElement('p');
+            intro.className = 'text-[10px] text-slate-400 mb-3';
+            intro.textContent = `${filtered.length} resultado(s) en todos los capítulos`;
+            container.appendChild(intro);
+
+            filtered.sort((a, b) => a.chapterCode.localeCompare(b.chapterCode) || a.code.localeCompare(b.code));
+
+            let lastChapter = '';
+            filtered.forEach(item => {
+                if (item.chapterCode !== lastChapter) {
+                    lastChapter = item.chapterCode;
+                    const header = document.createElement('div');
+                    header.className = 'sticky top-0 bg-white/95 backdrop-blur-sm z-10 py-2 mt-2 mb-1 flex items-center gap-2 border-b border-slate-100';
+                    header.innerHTML = `
+                        <span class="text-slate-400">${getChapterIconSvg(item.chapterCode)}</span>
+                        <div>
+                            <span class="text-[10px] font-bold uppercase text-slate-400">${item.chapterCode}</span>
+                            <h3 class="text-xs font-semibold text-slate-700">${item.chapterName}</h3>
+                        </div>`;
+                    container.appendChild(header);
+                }
+                const levelLabel = item.level || 2;
+                const row = document.createElement('div');
+                row.className = 'py-2 flex items-start justify-between gap-3 hover:bg-slate-50/80 rounded px-1 border-b border-slate-50';
+                row.innerHTML = `
+                    <div class="min-w-0 flex-grow">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <span class="text-xs font-bold px-2 py-0.5 rounded ${getBadgeColor(item.category)}">${item.code}</span>
+                            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-200 text-slate-600">N${levelLabel}</span>
+                            <span class="text-xs font-semibold text-slate-800">${item.name}</span>
+                        </div>
+                    </div>
+                    <div class="shrink-0">${renderAddButton(item)}</div>`;
+                container.appendChild(row);
+            });
+        }
+
         function filterComponent(comp) {
             activeComponent = comp;
+            activeChapter = null;
+            expandedNodes = {};
             ['b', 's', 'd', 'e'].forEach(item => {
                 document.getElementById(`tab-${item}`).className =
                     'flex flex-col items-center justify-center py-2 px-1 rounded-xl border transition-all duration-200 bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
@@ -527,7 +757,8 @@
             return item.code.toLowerCase().includes(searchQuery) ||
                 item.name.toLowerCase().includes(searchQuery) ||
                 item.desc.toLowerCase().includes(searchQuery) ||
-                item.chapterName.toLowerCase().includes(searchQuery);
+                item.chapterName.toLowerCase().includes(searchQuery) ||
+                (item.parent && item.parent.toLowerCase().includes(searchQuery));
         }
 
         function renderExplorer() {
@@ -539,69 +770,28 @@
                 return;
             }
 
-            const filtered = cifDatabase.filter(item =>
-                item.category === activeComponent && matchesSearch(item)
-            );
-
-            const emptyHeaders = headerOnlyChapters.filter(h =>
-                h.category === activeComponent &&
-                (!searchQuery || h.chapterName.toLowerCase().includes(searchQuery))
-            );
-
-            if (filtered.length === 0 && emptyHeaders.length === 0) {
-                listContainer.innerHTML = `<div class="py-8 text-center text-slate-400 text-xs font-medium">
-                    No se encontraron códigos que coincidan con la búsqueda.</div>`;
+            // Modo búsqueda: lista plana en todos los capítulos
+            if (searchQuery) {
+                const filtered = cifDatabase.filter(item =>
+                    item.category === activeComponent && matchesSearch(item)
+                );
+                if (filtered.length === 0) {
+                    listContainer.innerHTML = `<div class="py-8 text-center text-slate-400 text-xs font-medium">
+                        No se encontraron códigos que coincidan con la búsqueda.</div>`;
+                    return;
+                }
+                renderSearchResults(listContainer, filtered);
                 return;
             }
 
-            const grouped = {};
-            filtered.forEach(item => {
-                if (!grouped[item.chapterCode]) {
-                    grouped[item.chapterCode] = { chapterName: item.chapterName, items: [] };
-                }
-                grouped[item.chapterCode].items.push(item);
-            });
+            // Modo capítulo: árbol N2 → N3 → N4
+            if (activeChapter) {
+                renderChapterTree(listContainer, activeChapter);
+                return;
+            }
 
-            Object.keys(grouped).sort().forEach(chapterCode => {
-                const group = grouped[chapterCode];
-                const header = document.createElement('div');
-                header.className = 'sticky top-0 bg-white/95 backdrop-blur-sm z-10 py-2 mb-1 flex items-center gap-2 border-b border-slate-100';
-                header.innerHTML = `
-                    <span class="text-slate-400">${getChapterIconSvg(chapterCode)}</span>
-                    <div>
-                        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${chapterCode}</span>
-                        <h3 class="text-xs font-semibold text-slate-700">${group.chapterName}</h3>
-                    </div>`;
-                listContainer.appendChild(header);
-
-                group.items.forEach(item => {
-                    const isSelected = selectedDiagnoses.some(d => d.code === item.code);
-                    const row = document.createElement('div');
-                    row.className = 'py-3 flex items-start justify-between gap-4 transition hover:bg-slate-50/80 rounded px-2 -mx-2 border-b border-slate-50';
-                    row.innerHTML = `
-                        <div class="flex-grow min-w-0">
-                            <div class="flex items-center gap-2 mb-1 flex-wrap">
-                                <span class="text-xs font-bold px-2 py-0.5 rounded ${getBadgeColor(item.category)}">${item.code}</span>
-                                <h3 class="text-xs font-bold text-slate-800">${item.name}</h3>
-                            </div>
-                            <p class="text-[11px] text-slate-500 leading-normal">${item.desc}</p>
-                        </div>
-                        <div class="shrink-0">
-                            ${isSelected
-                                ? '<button class="bg-slate-100 text-slate-400 font-semibold text-xs py-1.5 px-3 rounded-lg border border-slate-200 cursor-not-allowed" disabled>Añadido</button>'
-                                : `<button onclick="addDiagnosis('${item.code}')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs py-1.5 px-3 rounded-lg transition active:scale-95 shadow-sm">Añadir</button>`
-                            }
-                        </div>`;
-                    listContainer.appendChild(row);
-                });
-            });
-
-            emptyHeaders.forEach(h => {
-                const note = document.createElement('div');
-                note.className = 'py-3 px-2 text-xs text-slate-400 italic border-b border-slate-50 flex items-center gap-2';
-                note.innerHTML = `${getChapterIconSvg(h.chapterCode)} <span>${h.chapterName} — sin categorías de detalle en el catálogo</span>`;
-                listContainer.appendChild(note);
-            });
+            // Modo inicial: selector de capítulos (1.er nivel)
+            renderChapterList(listContainer);
         }
 
         // ============================================================
